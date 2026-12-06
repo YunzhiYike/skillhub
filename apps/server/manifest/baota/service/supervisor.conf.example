@@ -1,0 +1,15 @@
+[program:skillhub]
+directory=/www/server/skillhub
+command=/bin/bash /www/server/skillhub/scripts/run.sh
+user=www
+autostart=true
+autorestart=true
+startsecs=3
+stopwaitsecs=50
+stopsignal=TERM
+stopasgroup=true
+killasgroup=true
+redirect_stderr=true
+stdout_logfile=/www/server/skillhub/logs/supervisor.log
+stdout_logfile_maxbytes=20MB
+stdout_logfile_backups=5

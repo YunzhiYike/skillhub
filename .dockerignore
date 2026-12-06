@@ -1,0 +1,8 @@
+.git
+.data
+artifacts
+**/node_modules
+apps/desktop/build/bin
+apps/desktop/frontend/dist
+apps/desktop/frontend/wailsjs
+.env

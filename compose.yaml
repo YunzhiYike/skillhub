@@ -1,0 +1,21 @@
+services:
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/manifest/docker/Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SKILLHUB_ADMIN_EMAIL: ${SKILLHUB_ADMIN_EMAIL:-}
+      SKILLHUB_ADMIN_PASSWORD: ${SKILLHUB_ADMIN_PASSWORD:-}
+      SKILLHUB_SEED_EXAMPLES: ${SKILLHUB_SEED_EXAMPLES:-0}
+      OSS_REGION: ${OSS_REGION:-}
+      OSS_ENDPOINT: ${OSS_ENDPOINT:-}
+      OSS_BUCKET: ${OSS_BUCKET:-}
+      OSS_ACCESS_KEY_ID: ${OSS_ACCESS_KEY_ID:-}
+      OSS_ACCESS_KEY_SECRET: ${OSS_ACCESS_KEY_SECRET:-}
+    volumes:
+      - skillhub-data:/data
+    restart: unless-stopped
+volumes:
+  skillhub-data:

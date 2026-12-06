@@ -1,0 +1,23 @@
+[Unit]
+Description=SkillHub API Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www
+Group=www
+WorkingDirectory=/www/server/skillhub
+ExecStart=/www/server/skillhub/scripts/run.sh
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=50
+KillSignal=SIGTERM
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, password TEXT NOT NULL, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', created_at TEXT NOT NULL);
+CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires_at TEXT NOT NULL);
+CREATE TABLE cloud_skills (user_id TEXT NOT NULL REFERENCES users(id), skill_id TEXT NOT NULL, revision INTEGER NOT NULL, object_key TEXT NOT NULL, content_hash TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(user_id, skill_id));
+CREATE TABLE publications (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), skill_id TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL, version TEXT NOT NULL, object_key TEXT NOT NULL, status TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', author TEXT NOT NULL, created_at TEXT NOT NULL, reviewed_at TEXT NOT NULL DEFAULT '');
+CREATE INDEX publications_status ON publications(status, created_at);
+CREATE TABLE notifications (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, user_id TEXT NOT NULL REFERENCES users(id), kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, resource_id TEXT NOT NULL DEFAULT '', is_read INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+CREATE INDEX notifications_user ON notifications(user_id, seq);
+CREATE TABLE subscriptions (user_id TEXT NOT NULL REFERENCES users(id), publisher_id TEXT NOT NULL, skill_id TEXT NOT NULL, PRIMARY KEY(user_id,publisher_id,skill_id));
+CREATE TABLE downloads (publication_id TEXT PRIMARY KEY REFERENCES publications(id), count INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE audits (id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, action TEXT NOT NULL, resource_id TEXT NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL);
