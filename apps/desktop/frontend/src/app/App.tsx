@@ -24,8 +24,11 @@ import {
   X,
   ShieldCheck,
   LoaderCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { useLayoutPreference } from "../lib/use-layout-preference";
 import { Modal } from "../components/ui/dialog";
 import { Progress } from "../components/shared";
 import {
@@ -72,6 +75,10 @@ export default function App() {
     retry: 3,
   });
   const [page, setPage] = useState<Page>("dashboard");
+  const [sidebarCollapsed, setSidebarCollapsed] = useLayoutPreference(
+    "sidebar-collapsed",
+    false,
+  );
   const [editor, setEditor] = useState<Skill | null>(null);
   const dirty = useRef(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
@@ -226,9 +233,17 @@ export default function App() {
   };
   return (
     <WorkspaceContext.Provider value={context}>
-      <div className="app-shell" data-theme={resolvedTheme}>
-        <aside className="sidebar">
-          <button className="brand" onClick={() => navigate("dashboard")}>
+      <div
+        className={`app-shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`}
+        data-theme={resolvedTheme}
+      >
+        <aside className="sidebar" id="main-sidebar" aria-label="主菜单">
+          <button
+            className="brand"
+            aria-label="SkillHub 工作台"
+            title="SkillHub 工作台"
+            onClick={() => navigate("dashboard")}
+          >
             <span className="brand-icon">
               <img src={brandIcon} alt="" />
             </span>
@@ -239,6 +254,8 @@ export default function App() {
           </button>
           <button
             className="workspace-switch"
+            aria-label="个人工作区"
+            title="个人工作区"
             onClick={() => setAccountOpen(true)}
           >
             <UserRound size={17} />
@@ -250,6 +267,7 @@ export default function App() {
               <button
                 key={n.id}
                 aria-label={n.label}
+                title={n.label}
                 className={`${page === n.id || (page === "editor" && n.id === "skills") ? "active" : ""} ${i === 5 ? "nav-group-start" : ""}`}
                 onClick={() => navigate(n.id)}
               >
@@ -264,6 +282,8 @@ export default function App() {
             ))}
             {data.user?.role === "admin" && (
               <button
+                aria-label="管理后台"
+                title="管理后台"
                 className={page === "admin" ? "active" : ""}
                 onClick={() => navigate("admin")}
               >
@@ -273,7 +293,7 @@ export default function App() {
             )}
           </nav>
           <div className="sidebar-bottom">
-            <div className="connection">
+            <div className="connection" title="本地服务已连接">
               <i />
               <div>
                 <b>本地服务已连接</b>
@@ -285,6 +305,8 @@ export default function App() {
             </div>
             <button
               className="account-switch"
+              aria-label="打开账号"
+              title={data.user?.name || "本地开发者"}
               onClick={() => setAccountOpen(true)}
             >
               <span className="avatar">
@@ -298,6 +320,8 @@ export default function App() {
             </button>
             <button
               className={`settings-nav ${page === "settings" ? "active" : ""}`}
+              aria-label="账号与设置"
+              title="账号与设置"
               onClick={() => navigate("settings")}
             >
               <SettingsIcon size={21} />
@@ -307,6 +331,21 @@ export default function App() {
           </div>
         </aside>
         <header className="topbar">
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={sidebarCollapsed ? "展开主菜单" : "收起主菜单"}
+            title={sidebarCollapsed ? "展开主菜单" : "收起主菜单"}
+            aria-expanded={!sidebarCollapsed}
+            aria-controls="main-sidebar"
+            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen size={20} />
+            ) : (
+              <PanelLeftClose size={20} />
+            )}
+          </Button>
           <div className="global-search">
             <Search size={21} />
             <input
@@ -406,6 +445,7 @@ export default function App() {
           {page === "admin" && <Admin />}
           {page === "editor" && editor && (
             <SkillEditor
+              theme={resolvedTheme === "dark" ? "dark" : "light"}
               skill={editor}
               onSaved={(s) => {
                 dirty.current = false;

@@ -8,6 +8,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"skillhub/apps/desktop/internal/application"
+	"skillhub/apps/desktop/internal/llm"
 	"skillhub/contract"
 )
 
@@ -15,6 +16,32 @@ import (
 type App struct {
 	Engine  *application.Engine
 	Context context.Context
+}
+
+// AIConfigs returns connection metadata without exposing stored API keys.
+func (a *App) AIConfigs() ([]contract.AIConfig, error) { return a.Engine.AIConfigs() }
+func (a *App) SaveAIConfig(in llm.ConfigInput) error   { return a.Engine.SaveAIConfig(in) }
+func (a *App) OptimizeDocument(in contract.AIOptimizationRequest) (contract.Task, error) {
+	return a.Engine.QueueAIOptimization(in)
+}
+func (a *App) AIOptimizationResult(id string) (contract.AIOptimizationResult, error) {
+	return a.Engine.AIOptimizationResult(id)
+}
+func (a *App) AIOptimizationState(id string) (contract.AIOptimizationState, error) {
+	return a.Engine.AIOptimizationState(id)
+}
+func (a *App) ScanProject(id string) (contract.Task, error) { return a.Engine.QueueProjectScan(id) }
+func (a *App) ProjectScanState(id string) (contract.ProjectScanState, error) {
+	return a.Engine.ProjectScanState(id)
+}
+func (a *App) GenerateProjectRules(in contract.ProjectRulesRequest) (contract.Task, error) {
+	return a.Engine.QueueProjectRules(in)
+}
+func (a *App) ProjectRulesState(id string) (contract.ProjectRulesState, error) {
+	return a.Engine.ProjectRulesState(id)
+}
+func (a *App) SaveProjectRules(id, name, content string) (contract.Skill, error) {
+	return a.Engine.SaveProjectRules(id, name, content)
 }
 
 func (a *App) Snapshot() (contract.Snapshot, error) {

@@ -2,6 +2,8 @@ package platform
 
 import "github.com/zalando/go-keyring"
 
+var ErrCredentialNotFound = keyring.ErrNotFound
+
 // Credentials isolates the operating-system vault from application use cases.
 type Credentials interface {
 	Get(account string) (string, error)

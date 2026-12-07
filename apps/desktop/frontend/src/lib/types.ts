@@ -102,6 +102,94 @@ export interface Settings {
   cloudUrl: string;
   deviceName: string;
 }
+export interface AIConfig {
+  provider: string;
+  name: string;
+  baseUrl: string;
+  model: string;
+  hasKey: boolean;
+}
+export interface AIConfigInput {
+  provider: string;
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+  clearKey: boolean;
+}
+export interface AIOptimizationRequest {
+  provider: string;
+  filePath: string;
+  scope: "selection" | "file";
+  content: string;
+  instruction: string;
+}
+export interface AIOptimizationResult {
+  taskId: string;
+  provider: string;
+  model: string;
+  original: string;
+  content: string;
+}
+export interface AIOptimizationState {
+  task: Task;
+  result?: AIOptimizationResult;
+}
+export interface ProjectEvidence {
+  path: string;
+  kind: string;
+  content: string;
+  truncated: boolean;
+  redacted: boolean;
+}
+export interface ProjectScan {
+  id: string;
+  projectId: string;
+  projectName: string;
+  createdAt: string;
+  filesVisited: number;
+  skipped: number;
+  limited: boolean;
+  languages: { name: string; files: number }[];
+  frameworks: { name: string; evidence: string }[];
+  commands: { directory: string; command: string; evidence: string }[];
+  paths: string[];
+  files: ProjectEvidence[];
+  notes: string[];
+}
+export interface ProjectScanState {
+  task: Task;
+  scan?: ProjectScan;
+}
+export interface ProjectRulesRequest {
+  scanId: string;
+  provider: string;
+  paths: string[];
+  instruction: string;
+}
+export interface ProjectRulesResult {
+  retrievalBytes?: number;
+  modelRounds?: number;
+  promptTokens?: number;
+  completionTokens?: number;
+  toolTrace?: {
+    tool: string;
+    arguments: string;
+    bytes: number;
+    error: boolean;
+  }[];
+  taskId: string;
+  projectId: string;
+  projectName: string;
+  scanId: string;
+  provider: string;
+  model: string;
+  content: string;
+  sources: string[];
+}
+export interface ProjectRulesState {
+  task: Task;
+  result?: ProjectRulesResult;
+}
 export interface User {
   id: string;
   email: string;

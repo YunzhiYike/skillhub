@@ -34,6 +34,7 @@ type Engine struct {
 	wg        sync.WaitGroup
 	mu        sync.RWMutex
 	op        sync.Mutex
+	aiMu      sync.Mutex
 	settings  contract.Settings
 	user      *contract.User
 	connected bool
@@ -44,9 +45,15 @@ type Engine struct {
 	cancels   map[string]context.CancelFunc
 }
 type job struct {
-	Kind     string                `json:"kind"`
-	Apply    contract.ApplyRequest `json:"apply"`
-	SkillIDs []string              `json:"skillIds"`
+	Project         contract.Project               `json:"project,omitempty"`
+	ProjectRules    contract.ProjectRulesRequest   `json:"projectRules,omitempty"`
+	ProjectScan     contract.ProjectScan           `json:"projectScan,omitempty"`
+	ProjectEvidence []contract.ProjectEvidence     `json:"projectEvidence,omitempty"`
+	Optimization    contract.AIOptimizationRequest `json:"optimization,omitempty"`
+	AIConfig        contract.AIConfig              `json:"aiConfig,omitempty"`
+	Kind            string                         `json:"kind"`
+	Apply           contract.ApplyRequest          `json:"apply"`
+	SkillIDs        []string                       `json:"skillIds"`
 }
 
 func New(ctx context.Context, dir string, examples bool, emit func(string)) (*Engine, error) {
@@ -128,6 +135,9 @@ func Open(ctx context.Context, dir string, examples bool, emit func(string), vau
 		if t.Status == "running" {
 			t.Status = "queued"
 			t.Error = "上次运行中断，等待恢复"
+			if strings.HasPrefix(t.Kind, "ai-") {
+				t.Status, t.Error = "failed", "上次 AI 请求中断，请手动重试，避免重复调用"
+			}
 			if err = store.Put(ctx, "tasks", t.ID, t); err != nil {
 				return nil, err
 			}

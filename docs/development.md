@@ -78,6 +78,32 @@ make ui
 
 Devin 渠道按 [Devin CLI 官方 Skills 规则](https://docs.devin.ai/cli/extensibility/skills) 接入：项目安装在 `.devin/skills/<name>/`，个人全局安装在 `~/.config/devin/skills/<name>/`（支持 `XDG_CONFIG_HOME`，Windows 使用 `%APPDATA%/devin/skills`）。已有工作区启动时补充新渠道，不覆盖用户保存的路径；已有 Skills 可在编辑器勾选 Devin 兼容性。Devin 云端会话读取的是其仓库/运行环境，本地应用不会直接向 Devin 云端账号上传文件。
 
+## AI 配置与文档优化
+
+在“账号与设置 → AI 配置”中配置 GPT / OpenAI、DeepSeek 或 Gemini。三家使用兼容的 Chat Completions 接口，API 基础地址、模型 ID 均可修改，支持 HTTP / HTTPS、自定义 IP 和端口。Gemini 默认使用其 OpenAI 兼容地址。每个服务和 API 地址分别保存凭证；Key 留空保留同地址已有凭证，切换地址需要填写对应 Key。API Key 只写入操作系统凭证库，不进入共享 DTO、SQLite 或云端同步。
+
+Markdown 编辑器工具栏提供“优化选区”和“优化全文”：前者只发送选中的文字，后者只发送当前文件，不包含同 Skill 的其他文件。可附加优化要求，结果先展示原文与优化稿，点击“应用优化”后作为一次独立编辑写入草稿；“撤销 / 重做”和编辑器快捷键可恢复。生成和应用不会自动保存 Skill；请另行保存草稿或新版本。生成期间原文发生变化时拒绝直接覆盖，需要重新优化。
+
+AI 请求作为本地任务持久化，可在生成弹窗取消，在任务中心查看失败并重试。任务与生成结果会保留；应用重启后已完成的结果仍在本地，执行中断的 AI 请求需手动重试，避免自动重复调用。当前通过本地 HTTP 测试服务验证协议、失败、取消与任务恢复，通过浏览器测试验证选区替换、全文优化及撤销重做；未使用真实付费 API Key 验证三家线上服务。
+
+接口说明：[OpenAI Chat Completions](https://developers.openai.com/api/reference/typescript/resources/chat)、[DeepSeek](https://api-docs.deepseek.com/)、[Gemini OpenAI compatibility](https://aistudio.google.com/docs/openai)。
+
+## 从项目生成规范提示词
+
+在“项目管理”选择已添加的项目，点击“生成规范”或“项目规范 → 扫描项目”。只读扫描项目相对路径，使用 `go-enry` 识别文件语言、`go-gitignore` 匹配根目录及子目录的 `.gitignore`，额外应用根目录 `.skillhubignore`。不要求安装 Git、Node 运行时或 MCP 服务，不执行项目中的脚本或命令。Wails、GoFrame 等已有依赖版本保持原锁定版本。
+
+扫描会收集 AGENTS.md / CLAUDE.md / Cursor 规则、依赖清单、构建/格式化/测试配置、项目文档和有限代码样本；从 package.json、composer.json、go.mod 等文件提取常见框架与版本、命令及来源。可搜索目录、参考文件名和已抽取内容，查看文件片段、截断/脱敏标记，并勾选生成依据。依赖与构建目录、环境文件、常见密钥文件、数据库和符号链接被跳过；常见凭证字段会脱敏，发送前仍应检查参考内容。
+
+点击“生成项目规范”后，首次仅向 AI 发送项目名称、语言统计和少量可用路径摘要，不附带文件正文。使用官方 Go MCP SDK，在桌面进程内建立 MCP 客户端/服务端，通过内存 JSON-RPC 传输暴露三个只读工具：`list_project_directory`、`search_project`、`read_project_file`。模型通过 Chat Completions function calling 自主决定检索文件和行范围，宿主桥接到真实 MCP 调用。工具仅访问本次勾选、已脱敏的扫描快照，不访问未勾选文件、实时磁盘或执行命令。
+
+检索限额为最多 5 次模型请求、12 次工具调用，单次工具返回最多 4KB、累计最多 24KB；列表最多 40 条、搜索最多 12 条匹配、读取最多 60 行。末轮强制生成最终结果。模型或中转服务不支持 tools / function calling 时明确报错，不退回整批发送正文。按需检索通常减少输入，但多轮请求会重发会话上下文，MCP 本身不保证降低计费或耗时；结果展示实际模型轮数、工具调用记录、返回字节数以及服务返回的累计输入 token 数（如有）。只有实际读取或搜索命中的文件计入参考来源。
+
+生成提示词要求按语言/模块区分规范，引用相对路径作为证据，区分确认事实、样本推断和待确认事项。结果可预览、复制、编辑 Markdown，点击“保存为 Skill 并编辑”才写入个人库，不自动安装到项目；同一生成任务重复保存更新同一 Skill。扫描报告、生成任务和结果持久化在本地，任务页可取消/重试，回到项目规范页可继续查看结果。
+
+当前上限：扫描 20,000 个目录条目、16 层深度、45 秒；展示最多 3,000 条路径，参考文件最多 64 个/256KB、单文件片段最多 12KB，代码样本最多 18 个。命中上限会显示“部分上下文”。此功能基于配置分析和抽样检索，不是完整 AST 或向量检索；大型项目可将子模块单独添加为项目来缩小范围。临时多语言目录验证了嵌套忽略、语言/框架识别、脱敏、符号链接边界、结果持久化与保存；真实付费模型的生成质量尚未验证。
+
+选型参考：[go-enry](https://github.com/go-enry/go-enry)、[go-gitignore](https://github.com/sabhiram/go-gitignore)、[官方 MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk)。扫描使用本地 Go 库，模型检索通过进程内 MCP 进行，无需外部 MCP 服务进程。已通过本地测试模型验证摘要请求、function calling → MCP → 工具结果 → 最终规范的完整流程、授权边界与检索预算；未验证真实模型/中转服务的工具兼容性与节省比例。
+
 ## 账号与管理员
 
 本地功能无需登录。打开侧栏账号入口，使用自己的云端服务注册或登录，即可使用同步、发布和订阅。

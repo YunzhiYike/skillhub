@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"skillhub/apps/desktop/internal/filesystem"
@@ -214,6 +216,12 @@ func (e *Engine) worker() {
 				err = e.apply(ctx, &t, j.Apply)
 			} else if j.Kind == "sync" {
 				err = e.sync(ctx, &t)
+			} else if j.Kind == "ai-optimize" {
+				err = e.optimize(ctx, &t, j)
+			} else if j.Kind == "project-scan" {
+				err = e.scanProject(ctx, &t, j)
+			} else if j.Kind == "ai-project-rules" {
+				err = e.generateProjectRules(ctx, &t, j)
 			} else {
 				err = errors.New("未知任务类型")
 			}
@@ -223,6 +231,9 @@ func (e *Engine) worker() {
 			e.taskMu.Unlock()
 			if e.ctx.Err() != nil {
 				t.Status = "queued"
+				if strings.HasPrefix(t.Kind, "ai-") {
+					t.Status, t.Error = "failed", "AI 请求已中断，请手动重试"
+				}
 				e.task(&t)
 				return
 			}
@@ -250,10 +261,27 @@ func (e *Engine) worker() {
 				}
 				t.Progress = 100
 			}
+			e.notifyTask(t)
 			e.task(&t)
-			e.localNotice(map[string]string{"apply": "installation", "sync": "sync"}[j.Kind], t.Title, t.Status+" "+t.Error, t.ID)
 		}
 	}
+}
+func (e *Engine) notifyTask(t contract.Task) {
+	if t.Kind == "sync" && t.Status == "completed" {
+		// Reuse persisted history so restarts and existing workspaces do not
+		// produce another success notification. Failures are never deduplicated.
+		var notices []contract.Notification
+		if err := e.Store.List(e.ctx, "notifications", &notices); err != nil {
+			slog.Error("check sync success notification", "error", err)
+			return
+		}
+		for _, n := range notices {
+			if n.Kind == "sync" && strings.TrimSpace(n.Body) == "completed" {
+				return
+			}
+		}
+	}
+	e.localNotice(map[string]string{"apply": "installation", "sync": "sync", "ai-optimize": "ai", "ai-project-rules": "ai", "project-scan": "project"}[t.Kind], t.Title, t.Status+" "+t.Error, t.ID)
 }
 func (e *Engine) apply(ctx context.Context, t *contract.Task, in contract.ApplyRequest) error {
 	e.op.Lock()

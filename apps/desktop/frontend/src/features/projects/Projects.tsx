@@ -9,6 +9,7 @@ import {
   Play,
   ExternalLink,
   FileClock,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Modal } from "../../components/ui/dialog";
@@ -23,6 +24,7 @@ import { ProjectDialog } from "../../components/dialogs";
 import { useWorkspace } from "../../lib/workspace";
 import { api } from "../../bridge";
 import { fmt, type Installation, type Project } from "../../lib/types";
+import ProjectRules from "./ProjectRules";
 export default function Projects() {
   const { data, apply, run, notify } = useWorkspace();
   const [id, setId] = useState("");
@@ -163,18 +165,31 @@ export default function Projects() {
                 items={[
                   { id: "skills", label: `已应用 Skills（${grouped.length}）` },
                   { id: "history", label: "应用记录" },
+                  { id: "rules", label: "项目规范" },
                 ]}
               />
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => apply([], project.id)}
-              >
-                <Play size={16} />
-                应用 Skills
-              </Button>
+              <div className="row">
+                <Button
+                  size="sm"
+                  variant="soft"
+                  onClick={() => setTab("rules")}
+                >
+                  <Sparkles size={16} />
+                  生成规范
+                </Button>
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => apply([], project.id)}
+                >
+                  <Play size={16} />
+                  应用 Skills
+                </Button>
+              </div>
             </div>
-            {tab === "skills" ? (
+            {tab === "rules" ? (
+              <ProjectRules key={project.id} project={project} />
+            ) : tab === "skills" ? (
               <>
                 <div className="table-scroll">
                   <table>

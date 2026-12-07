@@ -1,5 +1,6 @@
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import rehypeHighlight from "rehype-highlight";
 import { api } from "../bridge";
 import type { SkillFile } from "../lib/types";
 
@@ -14,7 +15,13 @@ export function MarkdownView({
   return (
     <Markdown
       remarkPlugins={[remarkGfm]}
+      rehypePlugins={[[rehypeHighlight, { detect: false }]]}
       components={{
+        table: ({ children }) => (
+          <div className="markdown-table-scroll">
+            <table>{children}</table>
+          </div>
+        ),
         a: ({ href, children }) => (
           <a
             href={href}

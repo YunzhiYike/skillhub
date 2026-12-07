@@ -16,6 +16,7 @@ import { Button } from "../../components/ui/button";
 import { Badge, PageTitle } from "../../components/shared";
 import { useWorkspace } from "../../lib/workspace";
 import { api } from "../../bridge";
+import AISettings from "./AISettings";
 export default function Settings() {
   const { data, run, showAccount, notify } = useWorkspace();
   const [settings, setSettings] = useState(data.settings);
@@ -30,7 +31,7 @@ export default function Settings() {
     <div className="page settings-page">
       <PageTitle
         title="账号与设置"
-        description="配置工作区外观、云端连接和同步偏好。"
+        description="配置 AI 服务、工作区外观、云端连接和同步偏好。"
         action={
           <Button variant="default" onClick={save} disabled={busy}>
             <Save size={17} />
@@ -38,6 +39,7 @@ export default function Settings() {
           </Button>
         }
       />
+      <AISettings />
       <div className="settings-columns">
         <div>
           <section className="card settings-card">

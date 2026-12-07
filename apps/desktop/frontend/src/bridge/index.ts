@@ -11,6 +11,14 @@ import type {
   Snapshot,
   Task,
   User,
+  AIConfig,
+  AIConfigInput,
+  AIOptimizationRequest,
+  AIOptimizationResult,
+  AIOptimizationState,
+  ProjectScanState,
+  ProjectRulesRequest,
+  ProjectRulesState,
 } from "../lib/types";
 
 declare global {
@@ -37,6 +45,23 @@ async function invoke<T>(method: string, ...args: unknown[]): Promise<T> {
   return body.data;
 }
 export const api = {
+  scanProject: (id: string) => invoke<Task>("ScanProject", id),
+  projectScanState: (id: string) =>
+    invoke<ProjectScanState>("ProjectScanState", id),
+  generateProjectRules: (request: ProjectRulesRequest) =>
+    invoke<Task>("GenerateProjectRules", request),
+  projectRulesState: (id: string) =>
+    invoke<ProjectRulesState>("ProjectRulesState", id),
+  saveProjectRules: (id: string, name: string, content: string) =>
+    invoke<Skill>("SaveProjectRules", id, name, content),
+  aiConfigs: () => invoke<AIConfig[]>("AIConfigs"),
+  saveAIConfig: (config: AIConfigInput) => invoke<void>("SaveAIConfig", config),
+  optimizeDocument: (request: AIOptimizationRequest) =>
+    invoke<Task>("OptimizeDocument", request),
+  aiOptimizationResult: (id: string) =>
+    invoke<AIOptimizationResult>("AIOptimizationResult", id),
+  aiOptimizationState: (id: string) =>
+    invoke<AIOptimizationState>("AIOptimizationState", id),
   copyText: (text: string) =>
     window.go?.bridge?.App
       ? invoke<void>("CopyText", text)

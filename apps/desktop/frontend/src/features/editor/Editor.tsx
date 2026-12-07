@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import { MarkdownView } from "../../components/markdown";
 import {
   Save,
@@ -14,7 +14,16 @@ import {
   Cloud,
   Info,
   Layers,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Sparkles,
+  Undo2,
+  Redo2,
 } from "lucide-react";
+import { EditorPanes } from "./EditorPanes";
+import { useLayoutPreference } from "../../lib/use-layout-preference";
 import { CategoryPicker } from "../../components/category-picker";
 import { Button } from "../../components/ui/button";
 import { Modal } from "../../components/ui/dialog";
@@ -22,17 +31,21 @@ import { Empty, SkillIcon, Tabs } from "../../components/shared";
 import { useWorkspace } from "../../lib/workspace";
 import { api } from "../../bridge";
 import { type Skill, type SkillFile } from "../../lib/types";
+import AIOptimizationDialog from "./AIOptimizationDialog";
+import type { CodeEditorHandle, EditorState, EditTarget } from "./editor-api";
 const CodeEditor = lazy(() => import("./CodeEditor"));
 export default function SkillEditor({
   skill,
   onSaved,
   onDirty,
+  theme,
 }: {
   skill: Skill;
   onSaved: (s: Skill) => void;
   onDirty: (dirty: boolean) => void;
+  theme: "light" | "dark";
 }) {
-  const { run, navigate, data } = useWorkspace();
+  const { run, navigate, data, notify } = useWorkspace();
   const [draft, setDraft] = useState<Skill>(structuredClone(skill));
   const [active, setActive] = useState("SKILL.md");
   const [tab, setTab] = useState("preview");
@@ -43,6 +56,25 @@ export default function SkillEditor({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [deletePath, setDeletePath] = useState("");
+  const editorRef = useRef<CodeEditorHandle>(null);
+  const [editorState, setEditorState] = useState<EditorState>({
+    selection: false,
+    canUndo: false,
+    canRedo: false,
+  });
+  const [optimization, setOptimization] = useState<{
+    scope: "selection" | "file";
+    target: EditTarget;
+    filePath: string;
+  } | null>(null);
+  const [filesCollapsed, setFilesCollapsed] = useLayoutPreference(
+    "editor-files-collapsed",
+    false,
+  );
+  const [metadataCollapsed, setMetadataCollapsed] = useLayoutPreference(
+    "editor-metadata-collapsed",
+    false,
+  );
   useEffect(() => {
     setDraft(structuredClone(skill));
     setVersion(skill.version);
@@ -52,6 +84,18 @@ export default function SkillEditor({
     onDirty(dirty);
   }, [dirty, onDirty]);
   const file = draft.files.find((f) => f.path === active) || draft.files[0];
+  const canOptimize =
+    !file.encoding &&
+    /\.(md|markdown)$/i.test(file.path) &&
+    !!file.content.trim();
+  function optimize(scope: "selection" | "file") {
+    const target = editorRef.current?.capture(scope);
+    if (!target || !target.content.trim()) {
+      notify("请先在编辑区选择要优化的文字", true);
+      return;
+    }
+    setOptimization({ scope, target, filePath: file.path });
+  }
   function update(part: Partial<Skill>) {
     setDraft({ ...draft, ...part });
   }
@@ -111,6 +155,36 @@ export default function SkillEditor({
           </div>
         </div>
         <div className="row">
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={filesCollapsed ? "展开文件树" : "收起文件树"}
+            title={filesCollapsed ? "展开文件树" : "收起文件树"}
+            aria-expanded={!filesCollapsed}
+            aria-controls="editor-files"
+            onClick={() => setFilesCollapsed(!filesCollapsed)}
+          >
+            {filesCollapsed ? (
+              <PanelLeftOpen size={18} />
+            ) : (
+              <PanelLeftClose size={18} />
+            )}
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={metadataCollapsed ? "展开属性面板" : "收起属性面板"}
+            title={metadataCollapsed ? "展开属性面板" : "收起属性面板"}
+            aria-expanded={!metadataCollapsed}
+            aria-controls="editor-properties"
+            onClick={() => setMetadataCollapsed(!metadataCollapsed)}
+          >
+            {metadataCollapsed ? (
+              <PanelRightOpen size={18} />
+            ) : (
+              <PanelRightClose size={18} />
+            )}
+          </Button>
           <Button disabled={busy || !dirty} onClick={() => save()}>
             <Save size={17} />
             保存草稿
@@ -128,90 +202,156 @@ export default function SkillEditor({
           </Button>
         </div>
       </div>
-      <div className="editor-workspace">
-        <aside className="editor-files">
-          <div className="row between">
-            <h4>文件</h4>
-            <div className="row">
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="新建文件"
-                onClick={() => setAddOpen(true)}
-              >
-                <Plus size={17} />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="删除当前文件"
-                disabled={file?.path === "SKILL.md"}
-                onClick={() => setDeletePath(file.path)}
-              >
-                <Trash2 size={15} />
-              </Button>
-            </div>
-          </div>
-          <div className="editor-root">
-            <ChevronDown size={14} />
-            <Folder size={17} />
-            {draft.name}
-          </div>
-          <FileTree
-            files={draft.files}
-            active={file.path}
-            onSelect={setActive}
-          />
-        </aside>
-        <section className="editor-code">
-          <div className="editor-file-tabs">
-            {draft.files
-              .filter((f) => f.path === active || f.path === "SKILL.md")
-              .map((f) => (
-                <button
-                  key={f.path}
-                  className={file.path === f.path ? "active" : ""}
-                  onClick={() => setActive(f.path)}
-                >
-                  {f.path.split("/").at(-1)}
-                  {file.path === f.path && <span>×</span>}
-                </button>
-              ))}
-          </div>
-          <div className="editor-monaco">
-            {file.encoding ? (
-              <Empty
-                title="二进制附件"
-                description="文件会完整保留，导出后可使用相应应用查看。"
+      <div
+        className="editor-document-toolbar"
+        role="toolbar"
+        aria-label="文档编辑工具"
+      >
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!editorState.canUndo || !!file.encoding}
+          onClick={() => editorRef.current?.undo()}
+          title="撤销（Ctrl / ⌘ Z）"
+        >
+          <Undo2 size={16} />
+          撤销
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!editorState.canRedo || !!file.encoding}
+          onClick={() => editorRef.current?.redo()}
+          title="重做（Ctrl / ⌘ Shift Z）"
+        >
+          <Redo2 size={16} />
+          重做
+        </Button>
+        <span className="separator" />
+        <Button
+          size="sm"
+          variant="soft"
+          disabled={!canOptimize || !editorState.selection}
+          onClick={() => optimize("selection")}
+          title="选中文字后优化，仅替换选区"
+        >
+          <Sparkles size={16} />
+          优化选区
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!canOptimize}
+          onClick={() => optimize("file")}
+          title="优化当前 Markdown 文件"
+        >
+          <Sparkles size={16} />
+          优化全文
+        </Button>
+        <small className="muted">AI 修改先预览，应用后可撤销</small>
+      </div>
+      <div
+        className={`editor-workspace${filesCollapsed ? " files-collapsed" : ""}${metadataCollapsed ? " metadata-collapsed" : ""}`}
+      >
+        <aside className="editor-files" id="editor-files" aria-label="文件树">
+          {filesCollapsed ? (
+            <button
+              className="editor-panel-rail"
+              aria-label="打开文件树"
+              title="展开文件树"
+              onClick={() => setFilesCollapsed(false)}
+            >
+              <PanelLeftOpen size={17} />
+              <span>文件</span>
+            </button>
+          ) : (
+            <>
+              <div className="row between">
+                <h4>文件</h4>
+                <div className="row">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label="新建文件"
+                    onClick={() => setAddOpen(true)}
+                  >
+                    <Plus size={17} />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label="删除当前文件"
+                    disabled={file?.path === "SKILL.md"}
+                    onClick={() => setDeletePath(file.path)}
+                  >
+                    <Trash2 size={15} />
+                  </Button>
+                </div>
+              </div>
+              <div className="editor-root">
+                <ChevronDown size={14} />
+                <Folder size={17} />
+                {draft.name}
+              </div>
+              <FileTree
+                files={draft.files}
+                active={file.path}
+                onSelect={setActive}
               />
-            ) : (
-              <Suspense
-                fallback={
-                  <div className="code-loading">正在加载本地编辑器…</div>
-                }
-              >
-                <CodeEditor
-                  path={`${draft.id}/${file.path}`}
-                  value={file.content}
-                  onChange={content}
-                  dark={document.documentElement.dataset.theme === "dark"}
+            </>
+          )}
+        </aside>
+        <EditorPanes>
+          <section className="editor-code">
+            <div className="editor-file-tabs">
+              {draft.files
+                .filter((f) => f.path === active || f.path === "SKILL.md")
+                .map((f) => (
+                  <button
+                    key={f.path}
+                    className={file.path === f.path ? "active" : ""}
+                    onClick={() => setActive(f.path)}
+                  >
+                    {f.path.split("/").at(-1)}
+                    {file.path === f.path && <span>×</span>}
+                  </button>
+                ))}
+            </div>
+            <div className="editor-monaco">
+              {file.encoding ? (
+                <Empty
+                  title="二进制附件"
+                  description="文件会完整保留，导出后可使用相应应用查看。"
                 />
-              </Suspense>
-            )}
-          </div>
-        </section>
-        <section className="editor-right">
-          <Tabs
-            value={tab}
-            onChange={setTab}
-            items={[
-              { id: "preview", label: "预览" },
-              { id: "info", label: "基本信息" },
-              { id: "versions", label: "版本管理" },
-            ]}
-          />
-          {tab === "preview" ? (
-            <div className="editor-preview-layout">
+              ) : (
+                <Suspense
+                  fallback={
+                    <div className="code-loading">正在加载本地编辑器…</div>
+                  }
+                >
+                  <CodeEditor
+                    ref={editorRef}
+                    onState={setEditorState}
+                    path={`${draft.id}/${file.path}`}
+                    value={file.content}
+                    onChange={content}
+                    dark={theme === "dark"}
+                  />
+                </Suspense>
+              )}
+            </div>
+          </section>
+          <section className="editor-right">
+            <Tabs
+              value={tab}
+              onChange={setTab}
+              items={[
+                { id: "preview", label: "预览" },
+                { id: "info", label: "兼容渠道" },
+                { id: "versions", label: "版本管理" },
+              ]}
+            />
+            {tab === "preview" ? (
               <div className="markdown editor-preview">
                 <MarkdownView files={draft.files}>
                   {(file.path.endsWith(".md")
@@ -221,52 +361,83 @@ export default function SkillEditor({
                   ).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "")}
                 </MarkdownView>
               </div>
-              <div className="editor-metadata">
-                <Metadata draft={draft} update={update} />
-              </div>
-            </div>
-          ) : tab === "info" ? (
-            <div className="editor-metadata full">
-              <Metadata draft={draft} update={update} />
-              <div className="field">
-                <label>兼容渠道</label>
-                <div className="skill-picker">
-                  {data.channels.map((c) => (
-                    <label className="check-chip" key={c.id}>
-                      <input
-                        type="checkbox"
-                        checked={draft.channels.includes(c.id)}
-                        onChange={() =>
-                          update({
-                            channels: draft.channels.includes(c.id)
-                              ? draft.channels.filter((x) => x !== c.id)
-                              : [...draft.channels, c.id],
-                          })
-                        }
-                      />
-                      {c.name}
-                    </label>
-                  ))}
+            ) : tab === "info" ? (
+              <div className="editor-metadata full">
+                <div className="field">
+                  <label>兼容渠道</label>
+                  <div className="skill-picker">
+                    {data.channels.map((c) => (
+                      <label className="check-chip" key={c.id}>
+                        <input
+                          type="checkbox"
+                          checked={draft.channels.includes(c.id)}
+                          onChange={() =>
+                            update({
+                              channels: draft.channels.includes(c.id)
+                                ? draft.channels.filter((x) => x !== c.id)
+                                : [...draft.channels, c.id],
+                            })
+                          }
+                        />
+                        {c.name}
+                      </label>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : (
-            <div className="editor-metadata full">
-              <h3>当前编辑版本 v{draft.version}</h3>
-              <p className="muted">
-                保存草稿会保留本地历史，公开发布的版本不会随草稿改变。
-              </p>
-              <div className="alert alert-info">
-                <Info size={18} />
-                新版本保存后，可在“我的发布”中提交审核。
+            ) : (
+              <div className="editor-metadata full">
+                <h3>当前编辑版本 v{draft.version}</h3>
+                <p className="muted">
+                  保存草稿会保留本地历史，公开发布的版本不会随草稿改变。
+                </p>
+                <div className="alert alert-info">
+                  <Info size={18} />
+                  新版本保存后，可在“我的发布”中提交审核。
+                </div>
+                <Button onClick={() => setVersionOpen(true)}>
+                  <Layers size={17} />
+                  保存新的版本快照
+                </Button>
               </div>
-              <Button onClick={() => setVersionOpen(true)}>
-                <Layers size={17} />
-                保存新的版本快照
-              </Button>
-            </div>
+            )}
+          </section>
+        </EditorPanes>
+        <aside
+          className="editor-properties"
+          id="editor-properties"
+          aria-label="属性面板"
+        >
+          {metadataCollapsed ? (
+            <button
+              className="editor-panel-rail"
+              aria-label="打开属性面板"
+              title="展开属性面板"
+              onClick={() => setMetadataCollapsed(false)}
+            >
+              <PanelRightOpen size={17} />
+              <span>属性</span>
+            </button>
+          ) : (
+            <>
+              <div className="editor-panel-heading">
+                <h4>属性</h4>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="折叠属性"
+                  title="收起属性面板"
+                  onClick={() => setMetadataCollapsed(true)}
+                >
+                  <PanelRightClose size={17} />
+                </Button>
+              </div>
+              <div className="editor-metadata full">
+                <Metadata draft={draft} update={update} />
+              </div>
+            </>
           )}
-        </section>
+        </aside>
       </div>
       <div className="editor-status">
         <span>
@@ -312,6 +483,25 @@ export default function SkillEditor({
           </Button>
         </div>
       </Modal>
+      {optimization && (
+        <AIOptimizationDialog
+          scope={optimization.scope}
+          original={optimization.target.content}
+          filePath={optimization.filePath}
+          onClose={() => setOptimization(null)}
+          onApply={(text) => {
+            if (!editorRef.current?.apply(optimization.target, text)) {
+              notify(
+                "文档在生成期间已发生变化，请重新优化，避免覆盖你的修改。",
+                true,
+              );
+              return;
+            }
+            setOptimization(null);
+            notify("优化已应用，可撤销或重做；保存草稿后生效。");
+          }}
+        />
+      )}
       <Modal
         open={versionOpen}
         onClose={() => setVersionOpen(false)}
